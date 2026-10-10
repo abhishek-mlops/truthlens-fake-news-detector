@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: TruthLens evidence-grounded claim verification API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: truthlens
+    description: Evidence-grounded claim verification and research evaluation
 paths:
   /healthz:
     get:
@@ -24,6 +26,122 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /truthlens/verify:
+    post:
+      operationId: verifyClaim
+      tags: [truthlens]
+      summary: Verify a claim or news URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerificationInput"
+      responses:
+        "200":
+          description: Verification result with Google Search grounding sources
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationResult"
+        "400":
+          description: Invalid claim input
+        "503":
+          description: Gemini is unavailable or quota has been reached
+  /truthlens/history:
+    get:
+      operationId: listVerificationHistory
+      tags: [truthlens]
+      summary: List recent saved verifications
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Recent saved verification summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VerificationSummary"
+  /truthlens/history/{verificationId}:
+    get:
+      operationId: getVerificationHistoryItem
+      tags: [truthlens]
+      summary: Get one saved verification
+      parameters:
+        - name: verificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Saved verification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerificationResult"
+        "404":
+          description: Verification not found
+    delete:
+      operationId: deleteVerificationHistoryItem
+      tags: [truthlens]
+      summary: Delete one saved verification
+      parameters:
+        - name: verificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deletion result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteHistoryResult"
+  /truthlens/research:
+    get:
+      operationId: getResearchStatus
+      tags: [truthlens]
+      summary: Get the latest research evaluation
+      responses:
+        "200":
+          description: Dataset and latest evaluation status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchStatus"
+  /truthlens/research/evaluate:
+    post:
+      operationId: evaluateResearchDataset
+      tags: [truthlens]
+      summary: Evaluate actual predictions against a labelled CSV dataset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResearchDatasetInput"
+      responses:
+        "200":
+          description: Computed API-only and API-plus-ML metrics and row predictions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchEvaluation"
+        "400":
+          description: Invalid CSV or unsupported labels
+        "503":
+          description: Gemini is unavailable or quota has been reached
 components:
   schemas:
     HealthStatus:
@@ -33,4 +151,216 @@ components:
           type: string
       required:
         - status
+    Verdict:
+      type: string
+      enum:
+        - Supported
+        - Contradicted
+        - Mixed Evidence
+        - Insufficient Evidence
+    VerificationMode:
+      type: string
+      enum:
+        - api_only
+        - hybrid
+    EvidenceStance:
+      type: string
+      enum:
+        - supports
+        - contradicts
+        - mixed
+        - neutral
+    VerificationInput:
+      type: object
+      required: [input, mode]
+      properties:
+        input:
+          type: string
+          minLength: 8
+          maxLength: 12000
+        mode:
+          $ref: "#/components/schemas/VerificationMode"
+    EvidenceSource:
+      type: object
+      required: [title, url, stance, stanceSummary, snippet, mlSimilarityScore]
+      properties:
+        title:
+          type: string
+        url:
+          type: string
+        stance:
+          $ref: "#/components/schemas/EvidenceStance"
+        stanceSummary:
+          type: string
+        snippet:
+          type: string
+        mlSimilarityScore:
+          type: ["number", "null"]
+          minimum: 0
+          maximum: 1
+    ClaimResult:
+      type: object
+      required: [claim, apiVerdict, hybridVerdict, rationale, supportingFindings, contradictingFindings, evidence]
+      properties:
+        claim:
+          type: string
+        apiVerdict:
+          $ref: "#/components/schemas/Verdict"
+        hybridVerdict:
+          $ref: "#/components/schemas/Verdict"
+        rationale:
+          type: string
+        supportingFindings:
+          type: array
+          items:
+            type: string
+        contradictingFindings:
+          type: array
+          items:
+            type: string
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvidenceSource"
+    VerificationResult:
+      type: object
+      required: [id, submittedInput, inputType, mode, verdict, apiVerdict, hybridVerdict, summary, claims, createdAt]
+      properties:
+        id:
+          type: integer
+        submittedInput:
+          type: string
+        inputType:
+          type: string
+          enum: [text, url]
+        mode:
+          $ref: "#/components/schemas/VerificationMode"
+        verdict:
+          $ref: "#/components/schemas/Verdict"
+        apiVerdict:
+          $ref: "#/components/schemas/Verdict"
+        hybridVerdict:
+          $ref: "#/components/schemas/Verdict"
+        summary:
+          type: string
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClaimResult"
+        createdAt:
+          type: string
+          format: date-time
+    VerificationSummary:
+      type: object
+      required: [id, submittedInput, inputType, mode, verdict, summary, createdAt]
+      properties:
+        id:
+          type: integer
+        submittedInput:
+          type: string
+        inputType:
+          type: string
+          enum: [text, url]
+        mode:
+          $ref: "#/components/schemas/VerificationMode"
+        verdict:
+          $ref: "#/components/schemas/Verdict"
+        summary:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DeleteHistoryResult:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: boolean
+    MetricSet:
+      type: object
+      required: [accuracy, precision, recall, macroF1]
+      properties:
+        accuracy:
+          type: number
+        precision:
+          type: number
+        recall:
+          type: number
+        macroF1:
+          type: number
+    EvaluationRow:
+      type: object
+      required: [claim, actualLabel, apiPrediction, hybridPrediction]
+      properties:
+        claim:
+          type: string
+        actualLabel:
+          $ref: "#/components/schemas/Verdict"
+        apiPrediction:
+          $ref: "#/components/schemas/Verdict"
+        hybridPrediction:
+          $ref: "#/components/schemas/Verdict"
+    ResearchEvaluation:
+      type: object
+      required: [id, datasetName, evaluatedAt, rowCount, labels, apiOnly, apiPlusMl, confusionMatrixApiOnly, confusionMatrixApiPlusMl, rows]
+      properties:
+        id:
+          type: integer
+        datasetName:
+          type: string
+        evaluatedAt:
+          type: string
+          format: date-time
+        rowCount:
+          type: integer
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Verdict"
+        apiOnly:
+          $ref: "#/components/schemas/MetricSet"
+        apiPlusMl:
+          $ref: "#/components/schemas/MetricSet"
+        confusionMatrixApiOnly:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+        confusionMatrixApiPlusMl:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvaluationRow"
+    ResearchStatus:
+      type: object
+      required: [datasetLoaded, datasetName, datasetRows, latestEvaluation]
+      properties:
+        datasetLoaded:
+          type: boolean
+        datasetName:
+          type: ["string", "null"]
+        datasetRows:
+          type: integer
+        latestEvaluation:
+          anyOf:
+            - $ref: "#/components/schemas/ResearchEvaluation"
+            - type: "null"
+    ResearchDatasetInput:
+      type: object
+      required: [datasetName, csvContent]
+      properties:
+        datasetName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        csvContent:
+          type: string
+          minLength: 8
+          maxLength: 2000000
 

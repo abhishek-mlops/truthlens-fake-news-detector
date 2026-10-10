@@ -7,6 +7,11 @@ out-tsc
 *.tsbuildinfo
 .expo
 .expo-shared
+__pycache__/
+*.py[cod]
+artifacts/truthlens/backend/data/*.sqlite3
+artifacts/truthlens/backend/data/*.sqlite3-shm
+artifacts/truthlens/backend/data/*.sqlite3-wal
 
 # dependencies
 node_modules

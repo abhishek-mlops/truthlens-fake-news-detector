@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "TruthLens"
+description = "An evidence-aware claim verification app for evaluating suspicious claims and news links with real Google Search grounding, transparent machine-learning evidence ranking, persistent history, and research evaluation."
+version = "1.0.0"
+id = "artifacts/truthlens"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20750
+
+[services.development]
+run = "pnpm --filter @workspace/truthlens run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/truthlens", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/truthlens/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20750"
+BASE_PATH = "/"
