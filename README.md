@@ -17,15 +17,53 @@ No verification result, research score, citation, or labelled example is prefill
 
 History is stored in one SQLite database without per-user account isolation. Avoid submitting personal or sensitive content on a public deployment.
 
+## Run locally
+
+Use Node.js 22.12+ (or 24), pnpm 10, and Python 3.11+. On Windows, use WSL 2 with Ubuntu because the API service launches Gunicorn.
+
+1. Extract the ZIP, open a terminal at the project root (the folder containing `package.json`), and install Node dependencies:
+
+   ```bash
+   npm install --global pnpm@10
+   pnpm install
+   ```
+
+2. Create a Python environment and install backend dependencies:
+
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+   ```
+
+3. In **Terminal 1**, still at the project root, set the Gemini key and Python executable, then start the API service:
+
+   ```bash
+   export GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+   export PYTHON="$PWD/.venv/bin/python"
+   export PORT=8080
+   pnpm --filter @workspace/api-server run dev
+   ```
+
+   Keep this terminal open. It starts Express and the Flask/Gunicorn worker.
+
+4. Open **Terminal 2** at the same project root and start the web app:
+
+   ```bash
+   export PORT=5173
+   export BASE_PATH=/
+   export API_PROXY_TARGET=http://127.0.0.1:8080
+   pnpm --filter @workspace/truthlens run dev
+   ```
+
+5. Open `http://localhost:5173` in your browser.
+
+The Replit `GEMINI_API_KEY` secret is **not** included in the ZIP. Set it in Terminal 1 locally; do not commit it or paste it into the app's source files. On macOS/Linux, the commands above use Bash. For Windows, run the same commands in an Ubuntu/WSL terminal; Windows can open the app at `http://localhost:5173`.
+
 ## Run on Replit
 
-The project has a Vite frontend artifact and a Flask API worker. The shared API service forwards `/api/truthlens/*` requests to Flask; it does not implement verification logic itself.
-
-1. Add `GEMINI_API_KEY` as a Replit Secret. The key is read by the Flask worker and is never sent to the browser.
-2. Start the `artifacts/api-server: API Server` workflow. It starts the Flask worker and proxies its `/api/truthlens/*` routes.
-3. Start the `artifacts/truthlens: web` workflow to use the frontend.
-
-The Python dependencies are listed in `requirements.txt`. On a local checkout, install them with `python3 -m pip install -r requirements.txt`, then start both workflows with the commands above. The backend binds to loopback only; browser traffic goes through the API proxy.
+Add `GEMINI_API_KEY` as a Replit Secret, then start the `artifacts/api-server: API Server` and `artifacts/truthlens: web` workflows. The API service forwards `/api/truthlens/*` requests to Flask; the Vite development server also proxies `/api` to the API service for local use.
 
 The default SQLite database is `artifacts/truthlens/backend/data/truthlens.sqlite3`. It is ignored by Git. Set `TRUTHLENS_DB_PATH` to use another writable path.
 
