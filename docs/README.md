@@ -67,6 +67,19 @@ Add `GEMINI_API_KEY` as a Replit Secret, then start the `artifacts/api-server: A
 
 The default SQLite database is `artifacts/truthlens/backend/data/truthlens.sqlite3`. It is ignored by Git. Set `TRUTHLENS_DB_PATH` to use another writable path.
 
+## Deploy on Render
+
+The repository includes a Render Blueprint and Dockerfile for a single web service that builds and serves the frontend and API together.
+
+1. Push the repository to GitHub and open the [Render Dashboard](https://dashboard.render.com/).
+2. Select **New** → **Blueprint**, connect `abhishek-mlops/truthlens-fake-news-detector`, and deploy the `main` branch.
+3. Enter your `GEMINI_API_KEY` when Render prompts for it. Keep the key in Render's environment settings; do not put it in the repository.
+4. Once the deploy succeeds, open the service URL shown by Render. The health endpoint is `/api/truthlens/health`.
+
+The Blueprint uses Render's free plan and stores SQLite data under `/tmp`, which is ephemeral. Verification history can be lost when the service restarts or redeploys. For persistent history, use a paid service with a persistent disk mounted at `/var/data` and set `TRUTHLENS_DB_PATH=/var/data/truthlens.sqlite3`.
+
+The app has no user accounts or per-user history isolation. Avoid submitting personal or sensitive content to a public deployment.
+
 ## Labelled CSV evaluation
 
 Upload a UTF-8 CSV with either `claim` or `text` and either `label` or `verdict` columns. Labels are case-insensitive, but must be one of the four displayed verdicts:

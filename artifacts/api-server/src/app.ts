@@ -1,10 +1,16 @@
 import express, { type Express } from "express";
 import cors from "cors";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
+const frontendDirectory = fileURLToPath(
+  new URL("../../truthlens/dist/public/", import.meta.url),
+);
+const frontendIndex = path.join(frontendDirectory, "index.html");
 
 app.use(
   pinoHttp({
@@ -55,5 +61,22 @@ app.use("/api/truthlens", async (req, res) => {
 });
 
 app.use("/api", router);
+
+if (process.env.NODE_ENV === "production") {
+  app.use(express.static(frontendDirectory));
+  app.use((req, res, next) => {
+    if (
+      req.method !== "GET" ||
+      req.path === "/api" ||
+      req.path.startsWith("/api/")
+    ) {
+      next();
+      return;
+    }
+    res.sendFile(frontendIndex, (err) => {
+      if (err) next(err);
+    });
+  });
+}
 
 export default app;

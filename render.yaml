@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: truthlens
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/truthlens/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TRUTHLENS_DB_PATH
+        value: /tmp/truthlens.sqlite3
