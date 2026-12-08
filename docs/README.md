@@ -45,8 +45,8 @@ Use Node.js 22.12+ (or 24), pnpm 10, and Python 3.11+. On Windows, use WSL 2 wit
    export PORT=8080
    pnpm --filter @workspace/api-server run dev
    ```
-
    Keep this terminal open. It starts Express and the Flask/Gunicorn worker.
+
 
 4. Open **Terminal 2** at the same project root and start the web app:
 

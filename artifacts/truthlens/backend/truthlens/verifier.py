@@ -18,7 +18,7 @@ from .fetching import PageContent, UnsafeUrlError, fetch_public_page, validate_p
 
 
 logger = logging.getLogger("truthlens")
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
 VERDICTS = (
     "Supported",
     "Contradicted",

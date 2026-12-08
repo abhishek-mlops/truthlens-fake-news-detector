@@ -3,15 +3,22 @@ import { fileURLToPath } from "node:url";
 import app from "./app";
 import { logger } from "./lib/logger";
 
+const isWindows = process.platform === "win32";
+
 const truthLensPort = Number(process.env.TRUTHLENS_PORT ?? 5187);
 const truthLensDirectory = fileURLToPath(
   new URL("../../truthlens/backend/", import.meta.url),
 );
 
-async function startTruthLensBackend(): Promise<ChildProcess> {
-  const worker = spawn(
-    process.env.PYTHON ?? "python3",
-    [
+function truthLensBackendCommand(): { executable: string; args: string[] } {
+  const python = process.env.PYTHON ?? (isWindows ? "python" : "python3");
+  if (isWindows) {
+    // Gunicorn is not supported on native Windows; use Flask's built-in server.
+    return { executable: python, args: ["app.py"] };
+  }
+  return {
+    executable: python,
+    args: [
       "-m",
       "gunicorn",
       "--bind",
@@ -24,19 +31,23 @@ async function startTruthLensBackend(): Promise<ChildProcess> {
       "900",
       "app:app",
     ],
-    {
-      cwd: truthLensDirectory,
-      env: {
-        ...process.env,
-        TRUTHLENS_PORT: String(truthLensPort),
-        TRUTHLENS_DB_PATH:
-          process.env.TRUTHLENS_DB_PATH ??
-          `${truthLensDirectory}/data/truthlens.sqlite3`,
-        PYTHONUNBUFFERED: "1",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
+  };
+}
+
+async function startTruthLensBackend(): Promise<ChildProcess> {
+  const { executable, args } = truthLensBackendCommand();
+  const worker = spawn(executable, args, {
+    cwd: truthLensDirectory,
+    env: {
+      ...process.env,
+      TRUTHLENS_PORT: String(truthLensPort),
+      TRUTHLENS_DB_PATH:
+        process.env.TRUTHLENS_DB_PATH ??
+        `${truthLensDirectory}/data/truthlens.sqlite3`,
+      PYTHONUNBUFFERED: "1",
     },
-  );
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 
   worker.stdout?.on("data", (chunk: Buffer) => {
     logger.info({ output: chunk.toString().trim() }, "TruthLens Flask");
